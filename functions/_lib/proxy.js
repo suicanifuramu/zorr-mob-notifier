@@ -9,7 +9,8 @@ export async function proxy(context, path, {stream=false}={}) {
     if (base.protocol!=='https:' && !(local && base.protocol==='http:')) throw new Error('HTTPS required');
     if(base.username || base.password)throw new Error('Credentials in URL');
   } catch {return Response.json({error:'Invalid bot endpoint configuration.'},{status:503,headers})}
-  const url=new URL(path,base.origin);
+  // Keep the path prefix so the bot can be mounted below one (e.g. /zorr/spawn).
+  const url=new URL(base.pathname.replace(/\/+$/,'')+path,base.origin);
   const incoming=new URL(context.request.url);
   const after=incoming.searchParams.get('after');
   const last=context.request.headers.get('Last-Event-ID');

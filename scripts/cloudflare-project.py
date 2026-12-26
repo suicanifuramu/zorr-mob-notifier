@@ -58,7 +58,6 @@ def https_origin(value):
         or parsed.password
         or parsed.query
         or parsed.fragment
-        or parsed.path not in ("", "/")
     ):
         raise argparse.ArgumentTypeError(
             "expected an HTTPS origin such as https://bot.example.com"

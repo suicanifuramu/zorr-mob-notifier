@@ -29,3 +29,13 @@ test('upstream auth/error pages are not streamed to browsers',async()=>{
   globalThis.fetch=async()=>new Response('upstream private diagnostics',{status:401});
   try{const r=await proxy({request:new Request('https://notifier.pages.dev/api/status'),env:{BOT_API_URL:'https://bot.example.com',BOT_API_TOKEN:'x'}},'/api/status');assert.equal(r.status,502);assert.ok(!(await r.text()).includes('private diagnostics'))}finally{globalThis.fetch=original}
 });
+test('a path prefix in BOT_API_URL is kept, with or without a trailing slash',async()=>{
+  const original=globalThis.fetch;let requested;
+  globalThis.fetch=async url=>{requested=url.href;return Response.json({})};
+  try{
+    for(const BOT_API_URL of ['https://api.example.com/zorr/spawn','https://api.example.com/zorr/spawn/']){
+      await proxy({request:new Request('https://notifier.pages.dev/api/status'),env:{BOT_API_URL,BOT_API_TOKEN:'x'}},'/api/status');
+      assert.equal(requested,'https://api.example.com/zorr/spawn/api/status');
+    }
+  }finally{globalThis.fetch=original}
+});

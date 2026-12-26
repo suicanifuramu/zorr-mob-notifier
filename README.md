@@ -206,7 +206,7 @@ preview deployments:
 
 | Variable | Value | Type |
 | --- | --- | --- |
-| `BOT_API_URL` | Public origin of your bot, for example `https://bot.example.com` | encrypted secret (`secret_text`) |
+| `BOT_API_URL` | Public base URL of your bot, for example `https://bot.example.com` or `https://api.example.com/zorr/spawn` | encrypted secret (`secret_text`) |
 | `BOT_API_TOKEN` | Same secret as the reader's `API_TOKEN` | encrypted secret (`secret_text`) |
 
 In the Pages dashboard, choose **Encrypt** for both variables in both
@@ -334,5 +334,5 @@ project environment.
 | `BOT_HOST` | no | `127.0.0.1` | API bind address |
 | `BOT_PORT` | no | `8090` | API bind port |
 | `DATABASE_PATH` | no | `var/spawns.sqlite3` | SQLite database path |
-| `BOT_API_URL` | Pages | – | public bot origin used by Functions (encrypted secret binding) |
+| `BOT_API_URL` | Pages | – | public bot base URL used by Functions (encrypted secret binding) |
 | `BOT_API_TOKEN` | Pages | – | API bearer token used by Functions (encrypted secret binding) |
