@@ -1,4 +1,4 @@
-# Zorr Mob Notifier bot API. The Pages Function supplies the bearer token.
+# Zorr Mob Notifier bot API. The Cloudflare Worker supplies the bearer token.
 server {
     listen 80;
     listen [::]:80;

@@ -455,7 +455,7 @@ function applyEvent(event){
 function resetHeartbeat(){clearTimeout(connectionTimer);connectionTimer=setTimeout(startPolling,45000)}
 async function pollEvents(){
   try{
-    const response=await fetch(`/api/events?after=${streamCursor}`,{cache:'no-store',signal:AbortSignal.timeout(15000)});
+    const response=await fetch(`api/events?after=${streamCursor}`,{cache:'no-store',signal:AbortSignal.timeout(15000)});
     if(!response.ok)throw new Error('Event request failed');
     const data=await response.json();if(!Array.isArray(data.events))throw new Error('Invalid event response');
     if(data.snapshot)applySnapshot(data);else{for(const event of data.events)applyEvent(event);streamCursor=Math.max(streamCursor,data.cursor||0);botStatus=data.status;streamConnected=true;renderConnection()}
@@ -470,7 +470,7 @@ function connect(){
   clearTimeout(reconnectTimer);
   if(polling)return;
   clearTimeout(connectionTimer);connectionTimer=setTimeout(startPolling,12000);
-  stream=new EventSource(`/api/stream${streamCursor?`?after=${streamCursor}`:''}`);
+  stream=new EventSource(`api/stream${streamCursor?`?after=${streamCursor}`:''}`);
   stream.onopen=()=>{if(polling)return;connectionFailures=0;streamConnected=true;resetHeartbeat();renderConnection()};
   stream.addEventListener('status',event=>{
     if(polling)return;
@@ -504,7 +504,7 @@ function connect(){
 async function init(){
   const response=await fetch(__CATALOG_URL__);if(!response.ok)throw new Error('Catalog load failed');
   catalog=indexCatalog(await response.json());settings=loadSettings(catalog,validateRule);
-  registration='serviceWorker' in navigator?navigator.serviceWorker.register('/sw.js').then(()=>navigator.serviceWorker.ready).catch(()=>null):Promise.resolve(null);
+  registration='serviceWorker' in navigator?navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).catch(()=>null):Promise.resolve(null);
   const variantList=$('variant-list'),allLabel=make('label','variant-all'),allInput=make('input');
   allInput.type='checkbox';allInput.id='rule-variant-all';allLabel.append(allInput,make('span','','All variants'));variantList.append(allLabel);
   for(const variant of catalog.variants){

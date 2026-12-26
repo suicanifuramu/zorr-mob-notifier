@@ -1,4 +1,4 @@
-# Local Pages Functions proxy settings. Copy this file to .dev.vars; never
+# Local Worker proxy settings. Copy this file to .dev.vars; never
 # commit it.
 #
 # The default points at a local `main.py --serve` or `--demo` instance.

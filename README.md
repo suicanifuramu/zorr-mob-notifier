@@ -3,14 +3,14 @@
 A spawn feed and desktop-alert web app for Zorr. It reads spawn, defeat, and
 server-restart announcements from one Discord channel, serves them through an
 authenticated event API, and filters them in the browser. The frontend runs on
-Cloudflare Pages + Pages Functions; the Discord reader runs on any small
+Cloudflare Workers (static assets plus a small API proxy); the Discord reader runs on any small
 always-on host.
 
 This is an unofficial fan project. It is not affiliated with the game's
 developers.
 
 ```
-Discord → main.py + SQLite → nginx/HTTPS → Pages Functions → browser filters → desktop notification
+Discord → main.py + SQLite → nginx/HTTPS → Worker proxy → browser filters → desktop notification
 ```
 
 ## Quick start (demo, no Discord account)
@@ -39,7 +39,7 @@ In another terminal:
 npm run dev
 ```
 
-Open `http://localhost:4173`. `npm run dev` serves the built `dist/` output
+Open `http://localhost:4173/spawn/`. `npm run dev` serves the built `dist/` output
 through Wrangler, so run `npm run build` after frontend changes. The demo
 publishes synthetic spawns every few seconds, uses `var/demo.sqlite3`, and
 never connects to Discord. The page labels this stream as demo data.
@@ -186,65 +186,45 @@ notifications using the same cursor, stable keys, and event types.
 
 The API publishes spawn/death/restart metadata and links, not arbitrary channel
 messages, author details, or Discord credentials. Keep `DISCORD_TOKEN` and
-`API_TOKEN` on the server. The Pages Function adds the API bearer token
+`API_TOKEN` on the server. The Worker adds the API bearer token
 server-side, so it is never sent to the browser.
 
-## Cloudflare Pages
+## Cloudflare Workers
 
-Connect your fork of this repository to Pages with:
+The app is one Worker named `zorr-mob-notifier`, served at
+`https://zorr.imouto.life/spawn/`. [wrangler.toml](wrangler.toml) holds the
+routes and the static asset settings; [worker/index.js](worker/index.js)
+forwards `/spawn/api/*` to the bot. A fork has to change the routes to its own
+zone, and the hostname needs a proxied DNS record.
 
 | Setting | Value |
 | --- | --- |
 | Production branch | `main` |
 | Build command | `npm run build` |
-| Build output directory | `dist` |
+| Deploy command | `npx wrangler deploy` |
 | Root directory | `/` |
 | Node version | `.node-version` (24.21.0) |
 
-Set these environment variables on the Pages project for both production and
-preview deployments:
+Set both values as Worker secrets:
 
-| Variable | Value | Type |
-| --- | --- | --- |
-| `BOT_API_URL` | Public base URL of your bot, for example `https://bot.example.com` or `https://api.example.com/zorr/spawn` | encrypted secret (`secret_text`) |
-| `BOT_API_TOKEN` | Same secret as the reader's `API_TOKEN` | encrypted secret (`secret_text`) |
-
-In the Pages dashboard, choose **Encrypt** for both variables in both
-production and preview. `BOT_API_URL` is not a credential, but it is stored as a
-secret binding on purpose: Cloudflare treats the tracked `wrangler.toml` as the
-source of truth for plaintext variables, and a `[vars]` block would overwrite the
-deployment-specific URL on the next deploy. Keeping the URL as a secret keeps it
-out of `wrangler.toml` and out of this repository.
-
-`BOT_API_URL` must be HTTPS. Plain HTTP is accepted only for loopback hosts
-(`127.0.0.1`, `localhost`, `::1`) during local development. No production bot
-URL is committed to `wrangler.toml`; each fork sets its own. Keep
-`BOT_API_TOKEN` server-side and separate from the browser build.
-
-The helper can create or inspect the Pages project through the Cloudflare API
-after `npx wrangler login --device`:
+| Secret | Value |
+| --- | --- |
+| `BOT_API_URL` | Public base URL of your bot, for example `https://bot.example.com` or `https://api.example.com/zorr/spawn` |
+| `BOT_API_TOKEN` | Same secret as the reader's `API_TOKEN` |
 
 ```sh
-uv run python scripts/cloudflare-project.py --account ACCOUNT_ID \
-  --repo OWNER/REPO --bot-api-url https://bot.example.com create
-
-uv run python scripts/cloudflare-project.py --account ACCOUNT_ID status
-uv run python scripts/cloudflare-project.py --account ACCOUNT_ID inspect
+npx wrangler secret put BOT_API_URL
+npx wrangler secret put BOT_API_TOKEN
 ```
 
-`--project` defaults to `zorr-mob-notifier`; use `--project YOUR_NAME` for a
-fork. `--repo OWNER/REPO` is required for `create`; pass your fork's owner and
-name. `create` reads the API secret from the local `.env` and never prints or
-accepts secrets in argv. It creates both Pages variables as encrypted secret
-bindings for production and preview, and refuses to replace a project connected
-to a different repository or a Direct Upload project. `status`, `inspect`,
-`retry`, and `logs` work against an existing project. Changing environment
-variables in the Pages dashboard does not require changing this repository;
-verify them before relying on a deployment.
+`BOT_API_URL` is not a credential, but keeping it as a secret keeps the
+deployment-specific URL out of this repository. It must be HTTPS; plain HTTP is
+accepted only for loopback hosts (`127.0.0.1`, `localhost`, `::1`) during local
+development. Keep `BOT_API_TOKEN` server-side and separate from the browser
+build.
 
-Subsequent pushes to `main` trigger Cloudflare builds automatically. The
-frontend build only reads prepared data and images; it does not need Discord,
-the research snapshot, or game servers.
+The frontend build only reads prepared data and images; it does not need
+Discord, the research snapshot, or game servers.
 
 ## Validation
 
@@ -315,15 +295,15 @@ Rights remain with the respective game rights holders. Review the applicable
 terms before redistributing those files or deploying this project publicly.
 
 Platform references:
-[Pages Git integration](https://developers.cloudflare.com/pages/configuration/git-integration/),
-[Functions bindings](https://developers.cloudflare.com/pages/functions/bindings/),
+[Workers static assets](https://developers.cloudflare.com/workers/static-assets/),
+[Workers secrets](https://developers.cloudflare.com/workers/configuration/secrets/),
 [browser notifications](https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerRegistration/showNotification).
 
 ## Environment variables
 
 Settings in `.env` are read only from that file; real environment variables are
-ignored. Pages variables are read by the Functions runtime from the Cloudflare
-project environment.
+ignored. `BOT_*` URL and token values are Worker secrets
+(`.dev.vars` for local development).
 
 | Variable | Required | Default | Purpose |
 | --- | --- | --- | --- |
@@ -334,5 +314,5 @@ project environment.
 | `BOT_HOST` | no | `127.0.0.1` | API bind address |
 | `BOT_PORT` | no | `8090` | API bind port |
 | `DATABASE_PATH` | no | `var/spawns.sqlite3` | SQLite database path |
-| `BOT_API_URL` | Pages | – | public bot base URL used by Functions (encrypted secret binding) |
-| `BOT_API_TOKEN` | Pages | – | API bearer token used by Functions (encrypted secret binding) |
+| `BOT_API_URL` | Worker | – | public bot base URL used by the proxy (secret) |
+| `BOT_API_TOKEN` | Worker | – | API bearer token used by the proxy (secret) |

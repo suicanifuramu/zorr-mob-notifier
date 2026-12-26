@@ -1,6 +1,19 @@
-# BOT_API_URL and BOT_API_TOKEN are encrypted Pages secrets, not plaintext
-# vars: a [vars] block here would overwrite the deployment-specific URL. See
-# README.md and .dev.vars.example.
 name = "zorr-mob-notifier"
-pages_build_output_dir = "./dist"
+main = "worker/index.js"
 compatibility_date = "2026-10-18"
+workers_dev = false
+preview_urls = false
+
+# Served below https://zorr.imouto.life/spawn/. The route without a slash lets
+# the bare path redirect to the directory.
+routes = [
+  { pattern = "zorr.imouto.life/spawn", zone_name = "imouto.life" },
+  { pattern = "zorr.imouto.life/spawn/*", zone_name = "imouto.life" },
+]
+
+[assets]
+directory = "./dist"
+base_path = "/spawn"
+
+[observability]
+enabled = true

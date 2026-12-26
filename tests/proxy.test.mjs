@@ -1,8 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {proxy} from '../functions/_lib/proxy.js';
+import {proxy} from '../worker/proxy.js';
+import worker from '../worker/index.js';
 
-test('Pages proxy keeps credentials server-side and forwards Last-Event-ID',async()=>{
+test('proxy keeps credentials server-side and forwards Last-Event-ID',async()=>{
   const original=globalThis.fetch;let request;
   globalThis.fetch=async(url,options)=>{request={url,options};return new Response('event: status\ndata: {}\n\n',{headers:{'Content-Type':'text/event-stream'}})};
   try{
@@ -37,5 +38,18 @@ test('a path prefix in BOT_API_URL is kept, with or without a trailing slash',as
       await proxy({request:new Request('https://notifier.pages.dev/api/status'),env:{BOT_API_URL,BOT_API_TOKEN:'x'}},'/api/status');
       assert.equal(requested,'https://api.example.com/zorr/spawn/api/status');
     }
+  }finally{globalThis.fetch=original}
+});
+test('the Worker forwards only GETs on the API paths below /spawn',async()=>{
+  const original=globalThis.fetch;const requested=[];
+  globalThis.fetch=async url=>{requested.push(url.href);return Response.json({})};
+  const env={BOT_API_URL:'https://bot.example.com',BOT_API_TOKEN:'x'};
+  const call=(path,init)=>worker.fetch(new Request('https://zorr.example.com'+path,init),env);
+  try{
+    assert.equal((await call('/spawn/api/status')).status,200);
+    assert.equal((await call('/api/status')).status,404);
+    assert.equal((await call('/spawn/api/other')).status,404);
+    assert.equal((await call('/spawn/api/status',{method:'POST'})).status,405);
+    assert.deepEqual(requested,['https://bot.example.com/api/status']);
   }finally{globalThis.fetch=original}
 });
